@@ -103,6 +103,18 @@ export const AuthRoot = observer(function AuthRoot(props: TAuthRoot) {
     }
   }, [error_code, authMode]);
 
+  // Adhar: when Keycloak is the ONLY way in, start it instead of drawing a single
+  // button the user must click. Never after an auth error (the error is shown
+  // instead, so a failing callback cannot loop), and never on an invitation,
+  // whose page carries context the user should see first.
+  const enabledOAuth = oAuthOptions.filter((option) => option.enabled);
+  const keycloakIsTheOnlyMethod =
+    !isEmailBasedAuthEnabled && enabledOAuth.length === 1 && enabledOAuth[0].id === "keycloak";
+  useEffect(() => {
+    if (authMode && keycloakIsTheOnlyMethod && !error_code && !invitation_id) enabledOAuth[0].onClick();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authMode, keycloakIsTheOnlyMethod, error_code, invitation_id]);
+
   if (!authMode) return <></>;
 
   if (noAuthMethodsAvailable) {
@@ -147,10 +159,10 @@ export const AuthRoot = observer(function AuthRoot(props: TAuthRoot) {
           authStep={authStep}
           authMode={authMode}
           email={email}
-          setEmail={(email) => setEmail(email)}
-          setAuthMode={(authMode) => setAuthMode(authMode)}
-          setAuthStep={(authStep) => setAuthStep(authStep)}
-          setErrorInfo={(errorInfo) => setErrorInfo(errorInfo)}
+          setEmail={setEmail}
+          setAuthMode={setAuthMode}
+          setAuthStep={setAuthStep}
+          setErrorInfo={setErrorInfo}
           currentAuthMode={currentAuthMode}
         />
       )}
