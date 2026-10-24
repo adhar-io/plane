@@ -294,7 +294,7 @@ class Adapter:
         user.display_name = display_name
 
         # Download and upload avatar only if the avatar is different from the one in the storage
-        avatar = self.user_data.get("user", {}).get("avatar", "")
+        avatar = self.user_data.get("user", {}).get("avatar") or ""
         # Delete the old avatar if it exists
         self.delete_old_avatar(user=user)
         avatar_asset = self.download_and_upload_avatar(avatar_url=avatar, user=user)
@@ -377,7 +377,7 @@ class Adapter:
             user.save()
 
             # Download and upload avatar
-            avatar = self.user_data.get("user", {}).get("avatar", "")
+            avatar = self.user_data.get("user", {}).get("avatar") or ""
             if avatar:
                 avatar_asset = self.download_and_upload_avatar(avatar_url=avatar, user=user)
                 if avatar_asset:

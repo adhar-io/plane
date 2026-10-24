@@ -99,6 +99,18 @@ class TestKeycloakEmailVerification:
         assert data["user"]["provider_id"] == "uuid-1"
         assert data["user"]["is_password_autoset"] is True
 
+    def test_a_user_without_a_picture_gets_an_empty_avatar_not_none(self):
+        """`users.avatar` is NOT NULL. Keycloak omits `picture` for most accounts,
+        and passing None through made every sign-in after the first a 500."""
+        provider = _provider()
+        with patch.object(
+            provider,
+            "get_user_response",
+            return_value={"sub": "uuid-1", "email": "person@example.com", "email_verified": True},
+        ):
+            provider.set_user_data()
+        assert provider.user_data["user"]["avatar"] == ""
+
     def test_missing_sub_is_rejected(self):
         provider = _provider()
         with patch.object(

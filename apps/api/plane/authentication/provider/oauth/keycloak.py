@@ -258,7 +258,11 @@ class KeycloakOAuthProvider(OauthAdapter):
                 "user": {
                     "provider_id": str(provider_id),
                     "email": email,
-                    "avatar": user_info_response.get("picture"),
+                    # `picture` is absent for most realm users (Keycloak only sends
+                    # it when the account has one). None reached `users.avatar`,
+                    # which is NOT NULL, so every sign-in after the first failed
+                    # with a 500 for anyone without a picture (Adhar, 2026-10-24).
+                    "avatar": user_info_response.get("picture") or "",
                     "first_name": (
                         user_info_response.get("given_name")
                         or user_info_response.get("name")
