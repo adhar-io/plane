@@ -11,6 +11,9 @@ from plane.utils.host import base_host
 from plane.utils.ip_address import get_client_ip
 
 ADMIN_SESSION_KEY = "_plane_god_mode"
+# Adhar fork: an anonymous admin session holding the OAuth state of a god-mode
+# Keycloak sign-in that has been sent to Keycloak and not come back yet.
+ADMIN_OAUTH_PENDING_KEY = "_plane_god_mode_oauth_pending"
 
 
 def user_login(request, user, is_app=False, is_admin=False, is_space=False):

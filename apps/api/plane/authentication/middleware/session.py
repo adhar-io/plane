@@ -12,7 +12,7 @@ from django.utils.cache import patch_vary_headers
 from django.utils.deprecation import MiddlewareMixin
 from django.utils.http import http_date
 
-from plane.authentication.utils.login import ADMIN_SESSION_KEY
+from plane.authentication.utils.login import ADMIN_OAUTH_PENDING_KEY, ADMIN_SESSION_KEY
 
 
 class SessionMiddleware(MiddlewareMixin):
@@ -27,12 +27,24 @@ class SessionMiddleware(MiddlewareMixin):
             session = self.SessionStore(session_key)
             # The cookie name alone proves nothing: an app session's key sent as the admin cookie would
             # otherwise open god-mode without its separate sign-in. Treat such a session as signed out.
-            if session_key and not session.get(ADMIN_SESSION_KEY):
+            if session_key and not session.get(ADMIN_SESSION_KEY) and not self._god_mode_oauth_pending(session):
                 session = self.SessionStore(None)
             request.session = session
         else:
             session_key = request.COOKIES.get(settings.SESSION_COOKIE_NAME)
             request.session = self.SessionStore(session_key)
+
+    @staticmethod
+    def _god_mode_oauth_pending(session):
+        """A god-mode Keycloak sign-in between the redirect and the callback (Adhar fork).
+
+        Its session must survive to the callback, which checks the OAuth state
+        stored in it. It is kept only while it is ANONYMOUS: it carries the state
+        and nothing else, so on an admin path it opens nothing, and an app
+        session replayed as the admin cookie (what the rule above refuses) is
+        signed in and therefore never passes.
+        """
+        return bool(session.get(ADMIN_OAUTH_PENDING_KEY)) and not session.get("_auth_user_id")
 
     def process_response(self, request, response):
         """

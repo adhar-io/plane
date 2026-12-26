@@ -28,6 +28,14 @@ USERINFO_TIMEOUT = 10
 FRONTCHANNEL_ENDPOINTS = ("authorization_endpoint",)
 BACKCHANNEL_ENDPOINTS = ("token_endpoint", "userinfo_endpoint")
 
+# Where Keycloak sends the browser back. The app sign-in lands on the first; the
+# god-mode sign-in on the second, which must sit under /api/instances/ because
+# Plane's SessionMiddleware keeps the admin session in its own cookie and picks
+# that cookie by whether "instances" is in the path. Both must be registered as
+# redirect URIs of the Keycloak client.
+APP_CALLBACK_PATH = "/auth/keycloak/callback/"
+ADMIN_CALLBACK_PATH = "/api/instances/admins/keycloak/callback/"
+
 
 def _not_configured():
     # The detail is deliberately not echoed into redirect query params: the
@@ -77,12 +85,13 @@ class KeycloakOAuthProvider(OauthAdapter):
     # has no groups scope.
     groups = ()
 
-    def __init__(self, request, code=None, state=None, callback=None):
+    def __init__(self, request, code=None, state=None, callback=None, callback_path=APP_CALLBACK_PATH):
         (
             KEYCLOAK_CLIENT_ID,
             KEYCLOAK_CLIENT_SECRET,
             KEYCLOAK_ISSUER_URL,
             KEYCLOAK_INTERNAL_ISSUER_URL,
+            IS_KEYCLOAK_ENABLED,
         ) = get_configuration_value(
             [
                 {
@@ -101,10 +110,17 @@ class KeycloakOAuthProvider(OauthAdapter):
                     "key": "KEYCLOAK_INTERNAL_ISSUER_URL",
                     "default": os.environ.get("KEYCLOAK_INTERNAL_ISSUER_URL"),
                 },
+                {
+                    "key": "IS_KEYCLOAK_ENABLED",
+                    "default": os.environ.get("IS_KEYCLOAK_ENABLED", "0"),
+                },
             ]
         )
 
-        if not (KEYCLOAK_CLIENT_ID and KEYCLOAK_CLIENT_SECRET and KEYCLOAK_ISSUER_URL):
+        # Switched off means off, not merely hidden: the same rule upstream
+        # applies to its own providers (WEB-10168) — with client credentials
+        # still set, the endpoints otherwise kept signing people in.
+        if not (IS_KEYCLOAK_ENABLED == "1" and KEYCLOAK_CLIENT_ID and KEYCLOAK_CLIENT_SECRET and KEYCLOAK_ISSUER_URL):
             raise _not_configured()
 
         self.issuer = _normalise_issuer(KEYCLOAK_ISSUER_URL)
@@ -115,7 +131,7 @@ class KeycloakOAuthProvider(OauthAdapter):
         self.userinfo_url = endpoints["userinfo_endpoint"]
         authorization_endpoint = endpoints["authorization_endpoint"]
 
-        redirect_uri = f"{'https' if request.is_secure() else 'http'}://{request.get_host()}/auth/keycloak/callback/"
+        redirect_uri = f"{'https' if request.is_secure() else 'http'}://{request.get_host()}{callback_path}"
         url_params = {
             "client_id": KEYCLOAK_CLIENT_ID,
             "scope": self.scope,

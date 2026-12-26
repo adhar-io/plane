@@ -14,6 +14,7 @@ from django.views import View
 from plane.authentication.provider.oauth.keycloak import KeycloakOAuthProvider
 from plane.authentication.utils.keycloak_workspace import auto_join_workspace
 from plane.authentication.utils.login import user_login
+from plane.authentication.utils.oauth_state import validate_oauth_state
 from plane.license.models import Instance
 from plane.authentication.utils.host import base_host
 from plane.authentication.adapter.error import (
@@ -53,7 +54,7 @@ class KeycloakOauthInitiateSpaceEndpoint(View):
         except AuthenticationException as e:
             params = e.get_error_dict()
             if next_path:
-                params["next_path"] = str(next_path)
+                params["next_path"] = str(validate_next_path(next_path))
             url = f"{base_host(request=request, is_space=True)}?{urlencode(params)}"
             return HttpResponseRedirect(url)
 
@@ -64,7 +65,7 @@ class KeycloakCallbackSpaceEndpoint(View):
         state = request.GET.get("state")
         next_path = request.session.get("next_path")
 
-        if state != request.session.get("state", ""):
+        if not validate_oauth_state(request=request, state=state):
             exc = AuthenticationException(
                 error_code=AUTHENTICATION_ERROR_CODES["KEYCLOAK_OAUTH_PROVIDER_ERROR"],
                 error_message="KEYCLOAK_OAUTH_PROVIDER_ERROR",

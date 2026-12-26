@@ -17,7 +17,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from plane.authentication.adapter.error import AuthenticationException
-from plane.authentication.provider.oauth.keycloak import KeycloakOAuthProvider
+from plane.authentication.provider.oauth.keycloak import ADMIN_CALLBACK_PATH, KeycloakOAuthProvider
 
 ISSUER = "https://keycloak.example.com/realms/adhar"
 DISCOVERY = {
@@ -38,10 +38,10 @@ def _request():
 INTERNAL_ISSUER = "http://keycloak.keycloak.svc.cluster.local:8080/keycloak/realms/adhar"
 
 
-def _configured(issuer=ISSUER, internal_issuer=""):
+def _configured(issuer=ISSUER, internal_issuer="", enabled="1"):
     return patch(
         "plane.authentication.provider.oauth.keycloak.get_configuration_value",
-        return_value=("plane", "a-secret", issuer, internal_issuer),
+        return_value=("plane", "a-secret", issuer, internal_issuer, enabled),
     )
 
 
@@ -135,10 +135,27 @@ class TestKeycloakConfiguration:
     def test_callback_uri_is_the_keycloak_one(self):
         assert "/auth/keycloak/callback/" in _provider().redirect_uri
 
+    def test_the_god_mode_sign_in_comes_back_under_the_admin_path(self):
+        """The admin session lives in its own cookie, chosen by "instances" in the path."""
+        with _configured(), _discovered():
+            provider = KeycloakOAuthProvider(request=_request(), state="state", callback_path=ADMIN_CALLBACK_PATH)
+        assert provider.redirect_uri == "https://plane.example.com/api/instances/admins/keycloak/callback/"
+        assert "redirect_uri=https%3A%2F%2Fplane.example.com%2Fapi%2Finstances%2Fadmins%2Fkeycloak%2Fcallback%2F" in (
+            provider.get_auth_url()
+        )
+
+    @pytest.mark.parametrize("enabled", ["0", "", None])
+    def test_a_switched_off_provider_is_not_configured(self, enabled):
+        """Upstream's rule for every provider (WEB-10168): credentials alone do not keep it working."""
+        with _configured(enabled=enabled), _discovered():
+            with pytest.raises(AuthenticationException) as exc:
+                KeycloakOAuthProvider(request=_request(), state="state")
+        assert exc.value.error_message == "KEYCLOAK_NOT_CONFIGURED"
+
     def test_unset_configuration_is_not_configured(self):
         with patch(
             "plane.authentication.provider.oauth.keycloak.get_configuration_value",
-            return_value=("", "", "", ""),
+            return_value=("", "", "", "", "1"),
         ):
             with pytest.raises(AuthenticationException):
                 KeycloakOAuthProvider(request=_request(), state="state")

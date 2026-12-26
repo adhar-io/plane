@@ -4,6 +4,8 @@
 
 from django.urls import path
 
+from plane.authentication.views.admin.keycloak import KeycloakAdminCallbackEndpoint, KeycloakAdminInitiateEndpoint
+
 from plane.license.api.views import (
     EmailCredentialCheckEndpoint,
     InstanceAdminEndpoint,
@@ -49,6 +51,14 @@ urlpatterns = [
         "admins/sign-in/",
         InstanceAdminSignInEndpoint.as_view(),
         name="instance-admin-sign-in",
+    ),
+    # Adhar fork: god-mode sign-in through Keycloak. Under /api/instances/ so the
+    # admin session cookie carries it (SessionMiddleware picks it by path).
+    path("admins/keycloak/", KeycloakAdminInitiateEndpoint.as_view(), name="instance-admin-keycloak"),
+    path(
+        "admins/keycloak/callback/",
+        KeycloakAdminCallbackEndpoint.as_view(),
+        name="instance-admin-keycloak-callback",
     ),
     path(
         "admins/sign-up/",

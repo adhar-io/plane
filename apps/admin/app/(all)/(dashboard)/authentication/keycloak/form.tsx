@@ -172,6 +172,17 @@ export function InstanceKeycloakConfigForm(props: Props) {
         </>
       ),
     },
+    {
+      key: "God_mode_callback_URI",
+      label: "God mode callback URI",
+      url: `${originURL}/api/instances/admins/keycloak/callback/`,
+      description: (
+        <>
+          Where Keycloak returns an instance admin signing in to God mode. Add it to the same{" "}
+          <CodeBlock darkerShade>Valid redirect URIs</CodeBlock>. Only existing instance admins get in this way.
+        </>
+      ),
+    },
   ];
 
   const onSubmit = async (formData: KeycloakConfigFormValues) => {
